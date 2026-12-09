@@ -2,13 +2,12 @@
 A drum machine view of generated beats, and an interactive widget to watch and
 compare the decoding strategies.
 
-It reuses parts of the widget of the notebook on Markov models, so the folder
-`markov_models` has to be in the path.
-
 A beat is an array of tokens of shape (notes, 11): seven fields for the time in
 the bar, then the instrument, velocity, tempo and beat type. The last note may be
 the END token (instrument 7).
 """
+
+import io
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -16,7 +15,6 @@ import ipywidgets as widgets
 from matplotlib.path import Path
 from matplotlib.patches import FancyBboxPatch, Rectangle
 
-from markov_explorer import _png, _image, _wav
 from generation_helpers import time_DEcoder, tempo_of_tokens
 
 # the rows of the drum machine from top to bottom: (instrument class, name, color)
@@ -44,6 +42,34 @@ STRATEGY_LABELS = {
     "greedy": "Greedy search",
     "beam search": "Beam search",
 }
+
+
+# ------------------------------------------------- images and audio for widgets
+def _png(figure, dpi=80) -> bytes:
+    buffer = io.BytesIO()
+    figure.savefig(buffer, format="png", dpi=dpi)
+    return buffer.getvalue()
+
+
+def _image(data: bytes) -> widgets.Image:
+    return widgets.Image(value=data, format="png", layout={"max_width": "100%"})
+
+
+def _wav(signal, sample_rate: int) -> bytes:
+    """The signal as a 16 bit WAV file, normalized"""
+    import wave
+
+    signal = np.asarray(signal, dtype=float)
+    peak = np.abs(signal).max()
+    if peak > 0:
+        signal = 0.9 * signal / peak
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as fh:
+        fh.setnchannels(1)
+        fh.setsampwidth(2)
+        fh.setframerate(int(sample_rate))
+        fh.writeframes((signal * 32767).astype(np.int16).tobytes())
+    return buffer.getvalue()
 
 
 # ------------------------------------------------------------------ the icons
